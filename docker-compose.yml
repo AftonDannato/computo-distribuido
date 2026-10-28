@@ -31,17 +31,19 @@ services:
     build: ./gateway
 #   environment:
 #     DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
-#    ports:
-#      - "8080:8080"
+    ports:
+      - "50051:50051"
     depends_on:
       - consul
     networks:
       - microservices-net
   
   frontend:
-    build: ./frontend
+    build: 
+      context: .
+      dockerfile: frontend/Dockerfile
     environment:
-      GATEWAY_URL: "http://gateway:8080"
+      GATEWAY_URL: "gateway:50051"
     depends_on:
       - gateway
     ports:
@@ -50,7 +52,9 @@ services:
       - microservices-net
 
   events-backend-1:
-    build: ./events-backend
+    build: 
+      context: .
+      dockerfile: events-backend/Dockerfile
     environment:
       INSTANCE_ID: events-backend-1
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -63,7 +67,9 @@ services:
       - microservices-net
 
   events-backend-2:
-    build: ./events-backend
+    build: 
+      context: .
+      dockerfile: events-backend/Dockerfile
     environment:
       INSTANCE_ID: events-backend-2
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -76,7 +82,9 @@ services:
       - microservices-net
 
   events-backend-3:
-    build: ./events-backend
+    build: 
+      context: .
+      dockerfile: events-backend/Dockerfile
     environment:
       INSTANCE_ID: events-backend-3
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -89,7 +97,9 @@ services:
       - microservices-net
 
   detection-backend-1:
-    build: ./detection-backend
+    build: 
+      context: .
+      dockerfile: detection-backend/Dockerfile
     environment:
       INSTANCE_ID: detection-backend-1
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -102,7 +112,9 @@ services:
       - microservices-net
 
   detection-backend-2:
-    build: ./detection-backend
+    build: 
+      context: .
+      dockerfile: detection-backend/Dockerfile
     environment:
       INSTANCE_ID: detection-backend-2
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -115,7 +127,9 @@ services:
       - microservices-net
 
   detection-backend-3:
-    build: ./detection-backend
+    build: 
+      context: .
+      dockerfile: detection-backend/Dockerfile
     environment:
       INSTANCE_ID: detection-backend-3
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -128,7 +142,9 @@ services:
       - microservices-net
   
   incidents-backend-1:
-    build: ./incidents-backend
+    build: 
+      context: .
+      dockerfile: incidents-backend/Dockerfile
     environment:
       INSTANCE_ID: incidents-backend-1
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -141,7 +157,9 @@ services:
       - microservices-net
 
   incidents-backend-2:
-    build: ./incidents-backend
+    build: 
+      context: .
+      dockerfile: incidents-backend/Dockerfile
     environment:
       INSTANCE_ID: incidents-backend-2
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"
@@ -154,7 +172,9 @@ services:
       - microservices-net
 
   incidents-backend-3:
-    build: ./incidents-backend
+    build: 
+      context: .
+      dockerfile: incidents-backend/Dockerfile
     environment:
       INSTANCE_ID: incidents-backend-3
       DATABASE_URL: "host=db port=5432 user=postgres password=postgres dbname=security_monitor sslmode=disable"

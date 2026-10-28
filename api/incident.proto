@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+option go_package = "/proto_gen";
+
+import "google/protobuf/timestamp.proto";
+
+service IncidentsService {
+  rpc GetAllIncidents(GetAllIncidentsRequest) returns (GetAllIncidentsResponse);
+  rpc GetOpenIncidents(GetOpenIncidentsRequest) returns (GetOpenIncidentsResponse);
+  rpc CreateIncident(CreateIncidentRequest) returns (CreateIncidentResponse);
+}
+
+message Incident {
+  int32 id = 1;
+  int32 alerta_id = 2;
+  string descripcion = 3;
+  string estado = 4;
+  google.protobuf.Timestamp fecha_creacion = 5;
+  google.protobuf.Timestamp fecha_cierre = 6;
+}
+
+message GetAllIncidentsRequest {
+}
+
+message GetAllIncidentsResponse {
+  repeated Incident incidents = 1;
+}
+
+message GetOpenIncidentsRequest {
+}
+
+message GetOpenIncidentsResponse {
+  repeated Incident incidents = 1;
+}
+
+message CreateIncidentRequest {
+  int32 alerta_id = 1;
+  string descripcion = 2;
+}
+
+message CreateIncidentResponse {
+}

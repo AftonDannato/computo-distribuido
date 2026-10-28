@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,9 +15,11 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	"google.golang.org/grpc"
 
 	"github.com/AftonDannato/computo-distribuido/detection-backend/controllers"
 	"github.com/AftonDannato/computo-distribuido/detection-backend/models"
+	"github.com/AftonDannato/computo-distribuido/proto_gen"
 )
 
 // Función que responde si el backend está vivo
@@ -39,7 +42,7 @@ func registerWithConsul(consulAddr string) error {
 		"ID":      instanceID,
 		"Name":    "detection",
 		"Address": instanceID, // resolvable via Docker's embedded DNS
-		"Port":    8080,
+		"Port":    50051,
 		"Check": map[string]any{
 			"HTTP":                           fmt.Sprintf("http://%s:8080/heartbeat", instanceID),
 			"Interval":                       "5s",
@@ -122,12 +125,18 @@ func main() {
 	detectionController := controllers.NewDetectionController(detectionModel)
 
 	router := http.NewServeMux()
-	router.HandleFunc("GET /detection", detectionController.GetAllAlerts)
-	router.HandleFunc("GET /detection/critical", detectionController.GetCriticalAlerts)
-	router.HandleFunc("POST /detection", detectionController.PostAlert)
 	router.HandleFunc("GET /heartbeat", heartbeatHandler)
 
-	srv := &http.Server{Addr: ":8080", Handler: router}
+	heartbeatSrv := &http.Server{Addr: ":8080", Handler: router}
+
+	listener, err := net.Listen("tcp", ":50051")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	grpcSrv := grpc.NewServer()
+
+	proto_gen.RegisterDetectionServiceServer(grpcSrv, detectionController)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
@@ -135,14 +144,26 @@ func main() {
 		<-sigCh
 		log.Printf("shutting down %s", instanceID)
 		deregisterFromConsul(consulAddr)
+
+		grpcSrv.GracefulStop()
+
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		srv.Shutdown(ctx)
+		heartbeatSrv.Shutdown(ctx)
 	}()
 
-	log.Println("Servidor escuchando en http://localhost:8080")
+	go func() {
+		log.Println("Heartbeat escuchando en http://localhost:8080")
 
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := heartbeatSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+
+	log.Println("Servidor escuchando en http://localhost:50051")
+
+	if err := grpcSrv.Serve(listener); err != nil {
 		log.Fatal(err)
 	}
+
 }

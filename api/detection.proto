@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+option go_package = "/proto_gen";
+
+import "google/protobuf/timestamp.proto";
+
+service DetectionService {
+  rpc GetAllAlerts(GetAllAlertsRequest) returns (GetAllAlertsResponse);
+  rpc GetCriticalAlerts(GetCriticalAlertsRequest) returns (GetCriticalAlertsResponse);
+  rpc CreateAlert(CreateAlertRequest) returns (CreateAlertResponse);
+}
+
+message Alert {
+  int32 id = 1;
+  int32 evento_id = 2;
+  string regla = 3;
+  string severidad = 4;
+  google.protobuf.Timestamp fecha = 5;
+}
+
+message GetAllAlertsRequest {
+}
+
+message GetAllAlertsResponse {
+  repeated Alert alerts = 1;
+}
+
+message GetCriticalAlertsRequest {
+}
+
+message GetCriticalAlertsResponse {
+  repeated Alert alerts = 1;
+}
+
+message CreateAlertRequest {
+  int32 evento_id = 1;
+  string regla = 2;
+}
+
+message CreateAlertResponse {
+}

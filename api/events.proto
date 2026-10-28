@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+option go_package = "/proto_gen";
+
+import "google/protobuf/timestamp.proto";
+
+service EventsService {
+  rpc GetAllEvents(GetAllEventsRequest) returns (GetAllEventsResponse);
+  rpc GetCriticalEvents(GetCriticalEventsRequest) returns (GetCriticalEventsResponse);
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
+}
+
+message Event {
+  int32 id = 1;
+  string origen = 2;
+  string tipo = 3;
+  string severidad = 4;
+  google.protobuf.Timestamp fecha = 5;
+  bool atendido = 6;
+}
+
+message GetAllEventsRequest {
+}
+
+message GetAllEventsResponse {
+  repeated Event events = 1;
+}
+
+message GetCriticalEventsRequest {
+}
+
+message GetCriticalEventsResponse {
+  repeated Event events = 1;
+}
+
+message CreateEventRequest {
+  string origen = 1;
+  string tipo = 2;
+  string severidad = 3;
+}
+
+message CreateEventResponse {
+}

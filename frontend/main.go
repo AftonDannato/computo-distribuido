@@ -1,15 +1,17 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
+	"context"
 	"html/template"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
 	"time"
+
+	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 type Event struct {
@@ -44,48 +46,143 @@ type DashboardData struct {
 	Incidentes []Incident
 }
 
-var gatewayURL string
+var eventsClient proto_gen.EventsServiceClient
+var detectionClient proto_gen.DetectionServiceClient
+var incidentsClient proto_gen.IncidentsServiceClient
 
 func heartbeatHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("frontend alive"))
 }
 
-func getJSON(path string, target any) error {
-	response, err := http.Get(gatewayURL + path)
+func eventFromProto(event *proto_gen.Event) Event {
+	return Event{
+		ID:        int(event.Id),
+		Origen:    event.Origen,
+		Tipo:      event.Tipo,
+		Severidad: event.Severidad,
+		Fecha:     event.Fecha.AsTime(),
+		Atendido:  event.Atendido,
+	}
+}
+
+func alertFromProto(alert *proto_gen.Alert) Alert {
+	return Alert{
+		ID:        int(alert.Id),
+		EventoID:  int(alert.EventoId),
+		Regla:     alert.Regla,
+		Severidad: alert.Severidad,
+		Fecha:     alert.Fecha.AsTime(),
+	}
+}
+
+func incidentFromProto(incident *proto_gen.Incident) Incident {
+	var fechaCierre *time.Time
+
+	if incident.FechaCierre != nil {
+		fecha := incident.FechaCierre.AsTime()
+		fechaCierre = &fecha
+	}
+
+	return Incident{
+		ID:            int(incident.Id),
+		AlertaID:      int(incident.AlertaId),
+		Descripcion:   incident.Descripcion,
+		Estado:        incident.Estado,
+		FechaCreacion: incident.FechaCreacion.AsTime(),
+		FechaCierre:   fechaCierre,
+	}
+}
+
+func getAllEvents(ctx context.Context) ([]Event, error) {
+	response, err := eventsClient.GetAllEvents(ctx, &proto_gen.GetAllEventsRequest{})
 	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("gateway respondió con %s", response.Status)
+		return nil, err
 	}
 
-	return json.NewDecoder(response.Body).Decode(target)
+	events := make([]Event, 0, len(response.Events))
+
+	for _, event := range response.Events {
+		events = append(events, eventFromProto(event))
+	}
+
+	return events, nil
 }
 
-func makeGetter[T any](path string) func() ([]T, error) {
-	return func() ([]T, error) {
-		var data []T
-
-		if err := getJSON(path, &data); err != nil {
-			return nil, err
-		}
-
-		return data, nil
+func getCriticalEvents(ctx context.Context) ([]Event, error) {
+	response, err := eventsClient.GetCriticalEvents(ctx, &proto_gen.GetCriticalEventsRequest{})
+	if err != nil {
+		return nil, err
 	}
+
+	events := make([]Event, 0, len(response.Events))
+
+	for _, event := range response.Events {
+		events = append(events, eventFromProto(event))
+	}
+
+	return events, nil
 }
 
-var getAllEvents = makeGetter[Event]("/events")
-var getCriticalEvents = makeGetter[Event]("/events/critical")
+func getAllAlerts(ctx context.Context) ([]Alert, error) {
+	response, err := detectionClient.GetAllAlerts(ctx, &proto_gen.GetAllAlertsRequest{})
+	if err != nil {
+		return nil, err
+	}
 
-var getAllAlerts = makeGetter[Alert]("/detection")
-var getCriticalAlerts = makeGetter[Alert]("/detection/critical")
+	alerts := make([]Alert, 0, len(response.Alerts))
 
-var getAllIncidents = makeGetter[Incident]("/incidents")
-var getOpenIncidents = makeGetter[Incident]("/incidents/open")
+	for _, alert := range response.Alerts {
+		alerts = append(alerts, alertFromProto(alert))
+	}
 
+	return alerts, nil
+}
+
+func getCriticalAlerts(ctx context.Context) ([]Alert, error) {
+	response, err := detectionClient.GetCriticalAlerts(ctx, &proto_gen.GetCriticalAlertsRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	alerts := make([]Alert, 0, len(response.Alerts))
+
+	for _, alert := range response.Alerts {
+		alerts = append(alerts, alertFromProto(alert))
+	}
+
+	return alerts, nil
+}
+
+func getAllIncidents(ctx context.Context) ([]Incident, error) {
+	response, err := incidentsClient.GetAllIncidents(ctx, &proto_gen.GetAllIncidentsRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	incidents := make([]Incident, 0, len(response.Incidents))
+
+	for _, incident := range response.Incidents {
+		incidents = append(incidents, incidentFromProto(incident))
+	}
+
+	return incidents, nil
+}
+
+func getOpenIncidents(ctx context.Context) ([]Incident, error) {
+	response, err := incidentsClient.GetOpenIncidents(ctx, &proto_gen.GetOpenIncidentsRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	incidents := make([]Incident, 0, len(response.Incidents))
+
+	for _, incident := range response.Incidents {
+		incidents = append(incidents, incidentFromProto(incident))
+	}
+
+	return incidents, nil
+}
 func indexHandler(w http.ResponseWriter, r *http.Request) {
 	var eventos []Event
 	var alertas []Alert
@@ -94,9 +191,9 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.URL.Query().Get("events") {
 	case "critical":
-		eventos, err = getCriticalEvents()
+		eventos, err = getCriticalEvents(r.Context())
 	default:
-		eventos, err = getAllEvents()
+		eventos, err = getAllEvents(r.Context())
 	}
 
 	if err != nil {
@@ -106,9 +203,9 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.URL.Query().Get("alerts") {
 	case "critical":
-		alertas, err = getCriticalAlerts()
+		alertas, err = getCriticalAlerts(r.Context())
 	default:
-		alertas, err = getAllAlerts()
+		alertas, err = getAllAlerts(r.Context())
 	}
 
 	if err != nil {
@@ -118,9 +215,9 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.URL.Query().Get("incidents") {
 	case "open":
-		incidentes, err = getOpenIncidents()
+		incidentes, err = getOpenIncidents(r.Context())
 	default:
-		incidentes, err = getAllIncidents()
+		incidentes, err = getAllIncidents(r.Context())
 	}
 
 	if err != nil {
@@ -145,29 +242,6 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func postJSON(path string, data any) error {
-	body, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-
-	response, err := http.Post(
-		gatewayURL+path,
-		"application/json",
-		bytes.NewBuffer(body),
-	)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("gateway respondió con %s", response.Status)
-	}
-
-	return nil
-}
-
 func postHandler(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Datos inválidos", http.StatusBadRequest)
@@ -176,13 +250,15 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.FormValue("accion") {
 	case "evento":
-		data := map[string]any{
-			"origen":    r.FormValue("origen"),
-			"tipo":      r.FormValue("tipo"),
-			"severidad": r.FormValue("severidad"),
-		}
+		_, err := eventsClient.CreateEvent(r.Context(),
+			&proto_gen.CreateEventRequest{
+				Origen:    r.FormValue("origen"),
+				Tipo:      r.FormValue("tipo"),
+				Severidad: r.FormValue("severidad"),
+			},
+		)
 
-		if err := postJSON("/events", data); err != nil {
+		if err != nil {
 			http.Error(w, "Error al crear el evento", http.StatusInternalServerError)
 			return
 		}
@@ -193,12 +269,14 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		data := map[string]any{
-			"evento_id": eventoID,
-			"regla":     r.FormValue("regla"),
-		}
+		_, err = detectionClient.CreateAlert(r.Context(),
+			&proto_gen.CreateAlertRequest{
+				EventoId: int32(eventoID),
+				Regla:    r.FormValue("regla"),
+			},
+		)
 
-		if err := postJSON("/detection", data); err != nil {
+		if err != nil {
 			http.Error(w, "Error al crear la alerta", http.StatusInternalServerError)
 			return
 		}
@@ -210,12 +288,13 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		data := map[string]any{
-			"alerta_id":   alertaID,
-			"descripcion": r.FormValue("descripcion"),
-		}
-
-		if err := postJSON("/incidents", data); err != nil {
+		_, err = incidentsClient.CreateIncident(r.Context(),
+			&proto_gen.CreateIncidentRequest{
+				AlertaId:    int32(alertaID),
+				Descripcion: r.FormValue("descripcion"),
+			},
+		)
+		if err != nil {
 			http.Error(w, "Error al crear el incidente", http.StatusInternalServerError)
 			return
 		}
@@ -229,11 +308,22 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	gatewayURL = os.Getenv("GATEWAY_URL")
+	gatewayURL := os.Getenv("GATEWAY_URL")
 
 	if gatewayURL == "" {
-		gatewayURL = "http://gateway:8080"
+		gatewayURL = "gateway:50051"
 	}
+
+	conn, err := grpc.NewClient(gatewayURL, grpc.WithTransportCredentials(insecure.NewCredentials()))
+
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer conn.Close()
+
+	eventsClient = proto_gen.NewEventsServiceClient(conn)
+	detectionClient = proto_gen.NewDetectionServiceClient(conn)
+	incidentsClient = proto_gen.NewIncidentsServiceClient(conn)
 
 	router := http.NewServeMux()
 
