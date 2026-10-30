@@ -90,10 +90,17 @@ func (model *IncidentModel) GetOpenIncidents() ([]Incident, error) {
 	return model.scanIncidents(rows)
 }
 
-func (model *IncidentModel) CreateIncident(incidente Incident) error {
-	_, err := model.db.Exec(`
+func (model *IncidentModel) CreateIncident(incidente Incident) (Incident, error) {
+	err := model.db.QueryRow(`
 		INSERT INTO incidentes (alerta_id, descripcion)
 		VALUES ($1, $2)
-	`, incidente.AlertaID, incidente.Descripcion)
-	return err
+		RETURNING id, estado, fecha_creacion`,
+		incidente.AlertaID, incidente.Descripcion).Scan(
+		&incidente.ID, &incidente.Estado, &incidente.FechaCreacion)
+
+	if err != nil {
+		return Incident{}, err
+	}
+
+	return incidente, nil
 }

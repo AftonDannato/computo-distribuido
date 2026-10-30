@@ -2,9 +2,14 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
+	"strconv"
 
 	"github.com/AftonDannato/computo-distribuido/events-backend/models"
+	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
 	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
+	"github.com/google/uuid"
+	"github.com/segmentio/kafka-go"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -14,12 +19,14 @@ import (
 type EventController struct {
 	model *models.EventModel
 	proto_gen.UnimplementedEventsServiceServer
+	producer *kafka.Writer
 }
 
 // Función para crear el controlador de eventos
-func NewEventController(model *models.EventModel) *EventController {
+func NewEventController(model *models.EventModel, producer *kafka.Writer) *EventController {
 	return &EventController{
-		model: model,
+		model:    model,
+		producer: producer,
 	}
 }
 
@@ -81,10 +88,39 @@ func (controller *EventController) CreateEvent(ctx context.Context, request *pro
 		Severidad: request.Severidad,
 	}
 
-	err := controller.model.CreateEvent(evento)
+	eventoCreado, err := controller.model.CreateEvent(evento)
 
 	if err != nil {
 		return nil, status.Error(codes.Internal, "Error al crear el evento")
+	}
+
+	eventoKafka := kafkaevents.EventCreated{
+		MessageID: uuid.NewString(),
+		ID:        eventoCreado.ID,
+		Origen:    eventoCreado.Origen,
+		Tipo:      eventoCreado.Tipo,
+		Severidad: eventoCreado.Severidad,
+		Fecha:     eventoCreado.Fecha,
+	}
+
+	payload, err := json.Marshal(eventoKafka)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "Error al codificar el evento")
+	}
+
+	err = controller.producer.WriteMessages(ctx, kafka.Message{
+		Key:   []byte(strconv.Itoa(eventoCreado.ID)),
+		Value: payload,
+		Headers: []kafka.Header{
+			{
+				Key:   "event-type",
+				Value: []byte("EventCreated"),
+			},
+		},
+	})
+
+	if err != nil {
+		return nil, status.Error(codes.Unavailable, "Error al publicar el evento")
 	}
 
 	return &proto_gen.CreateEventResponse{}, nil

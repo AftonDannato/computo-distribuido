@@ -19,6 +19,8 @@ import (
 
 	"github.com/AftonDannato/computo-distribuido/detection-backend/controllers"
 	"github.com/AftonDannato/computo-distribuido/detection-backend/models"
+	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
+	"github.com/AftonDannato/computo-distribuido/kafka/kafkax"
 	"github.com/AftonDannato/computo-distribuido/proto_gen"
 )
 
@@ -110,7 +112,6 @@ func main() {
 		instanceID = v
 	}
 	consulAddr := getEnv("CONSUL_HTTP_ADDR", "http://consul:8500")
-
 	if err := registerWithConsul(consulAddr); err != nil {
 		log.Printf("WARNING: %v", err)
 	}
@@ -121,8 +122,43 @@ func main() {
 	}
 	defer db.Close()
 
+	broker := os.Getenv("KAFKA_BROKER")
+	if broker == "" {
+		broker = "kafka:9092"
+	}
+	consumerCtx, consumerCancel := context.WithCancel(context.Background())
+	defer consumerCancel()
+
+	if err := kafkax.EnsureTopic(
+		broker,
+		kafkaevents.TopicAlertCreated,
+		3,
+	); err != nil {
+		log.Fatalf("Error al crear topic Kafka: %v", err)
+	}
+
+	alertProducer := kafkax.NewWriter(
+		[]string{broker},
+		kafkaevents.TopicAlertCreated,
+	)
+	defer alertProducer.Close()
+
 	detectionModel := models.NewDetectionModel(db)
-	detectionController := controllers.NewDetectionController(detectionModel)
+	detectionController := controllers.NewDetectionController(detectionModel, alertProducer)
+
+	go func() {
+		log.Println("Consumer Kafka de Detection iniciado")
+
+		if err := kafkax.Consume(
+			consumerCtx,
+			[]string{broker},
+			kafkaevents.TopicEventCreated,
+			kafkaevents.GroupDetection,
+			detectionController.HandleEventCreated,
+		); err != nil {
+			log.Printf("Error en consumer Kafka de Detection: %v", err)
+		}
+	}()
 
 	router := http.NewServeMux()
 	router.HandleFunc("GET /heartbeat", heartbeatHandler)
@@ -145,6 +181,7 @@ func main() {
 		log.Printf("shutting down %s", instanceID)
 		deregisterFromConsul(consulAddr)
 
+		consumerCancel()
 		grpcSrv.GracefulStop()
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

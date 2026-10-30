@@ -19,6 +19,8 @@ import (
 
 	"github.com/AftonDannato/computo-distribuido/events-backend/controllers"
 	"github.com/AftonDannato/computo-distribuido/events-backend/models"
+	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
+	"github.com/AftonDannato/computo-distribuido/kafka/kafkax"
 	"github.com/AftonDannato/computo-distribuido/proto_gen"
 )
 
@@ -121,8 +123,27 @@ func main() {
 	}
 	defer db.Close()
 
+	broker := os.Getenv("KAFKA_BROKER")
+	if broker == "" {
+		broker = "kafka:9092"
+	}
+
+	if err := kafkax.EnsureTopic(
+		broker,
+		kafkaevents.TopicEventCreated,
+		3,
+	); err != nil {
+		log.Fatalf("Error al crear topic Kafka: %v", err)
+	}
+
+	producer := kafkax.NewWriter(
+		[]string{broker},
+		kafkaevents.TopicEventCreated,
+	)
+	defer producer.Close()
+
 	eventModel := models.NewEventModel(db)
-	eventController := controllers.NewEventController(eventModel)
+	eventController := controllers.NewEventController(eventModel, producer)
 
 	router := http.NewServeMux()
 	router.HandleFunc("GET /heartbeat", heartbeatHandler)

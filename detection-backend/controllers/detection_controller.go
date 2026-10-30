@@ -2,9 +2,15 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
+	"log"
+	"strconv"
 
 	"github.com/AftonDannato/computo-distribuido/detection-backend/models"
+	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
 	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
+	"github.com/google/uuid"
+	"github.com/segmentio/kafka-go"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -14,12 +20,16 @@ import (
 type DetectionController struct {
 	model *models.DetectionModel
 	proto_gen.UnimplementedDetectionServiceServer
+	producer  *kafka.Writer
+	processed map[string]struct{}
 }
 
 // Función para crear el controlador de eventos
-func NewDetectionController(model *models.DetectionModel) *DetectionController {
+func NewDetectionController(model *models.DetectionModel, producer *kafka.Writer) *DetectionController {
 	return &DetectionController{
-		model: model,
+		model:     model,
+		producer:  producer,
+		processed: make(map[string]struct{}),
 	}
 }
 
@@ -68,6 +78,91 @@ func (controller *DetectionController) GetCriticalAlerts(ctx context.Context, _ 
 	return &proto_gen.GetCriticalAlertsResponse{Alerts: alerts}, nil
 }
 
+func (controller *DetectionController) createAndPublishAlert(
+	ctx context.Context,
+	alerta models.Alert,
+) (models.Alert, error) {
+	alertaCreada, err := controller.model.CreateAlert(alerta)
+	if err != nil {
+		return models.Alert{}, err
+	}
+
+	alertaKafka := kafkaevents.AlertCreated{
+		MessageID: uuid.NewString(),
+		ID:        alertaCreada.ID,
+		EventoID:  alertaCreada.EventoID,
+		Regla:     alertaCreada.Regla,
+		Severidad: alertaCreada.Severidad,
+		Fecha:     alertaCreada.Fecha,
+	}
+
+	payload, err := json.Marshal(alertaKafka)
+	if err != nil {
+		return models.Alert{}, err
+	}
+
+	err = controller.producer.WriteMessages(ctx, kafka.Message{
+		Key:   []byte(strconv.Itoa(alertaCreada.ID)),
+		Value: payload,
+		Headers: []kafka.Header{
+			{
+				Key:   "event-type",
+				Value: []byte("AlertCreated"),
+			},
+		},
+	})
+	if err != nil {
+		return models.Alert{}, err
+	}
+
+	return alertaCreada, nil
+}
+
+func (controller *DetectionController) HandleEventCreated(ctx context.Context, msg kafka.Message) error {
+	var event kafkaevents.EventCreated
+
+	if err := json.Unmarshal(msg.Value, &event); err != nil {
+		return err
+	}
+
+	if _, seen := controller.processed[event.MessageID]; seen {
+		log.Printf("[detection] Mensaje duplicado %s ignorado", event.MessageID)
+		return nil
+	}
+
+	log.Printf(
+		"[detection] Evento recibido: id=%d origen=%s tipo=%s severidad=%s (partition=%d offset=%d)",
+		event.ID,
+		event.Origen,
+		event.Tipo,
+		event.Severidad,
+		msg.Partition,
+		msg.Offset,
+	)
+
+	if event.Severidad == "Crítica" {
+		alerta := models.Alert{
+			EventoID:  event.ID,
+			Regla:     "Evento de severidad crítica",
+			Severidad: "Crítica",
+		}
+
+		alertaCreada, err := controller.createAndPublishAlert(ctx, alerta)
+		if err != nil {
+			return err
+		}
+
+		log.Printf(
+			"[detection] Alerta %d creada y publicada",
+			alertaCreada.ID,
+		)
+	}
+
+	controller.processed[event.MessageID] = struct{}{}
+
+	return nil
+}
+
 func (controller *DetectionController) CreateAlert(ctx context.Context, request *proto_gen.CreateAlertRequest) (
 	*proto_gen.CreateAlertResponse, error) {
 	var severidad string
@@ -87,10 +182,9 @@ func (controller *DetectionController) CreateAlert(ctx context.Context, request 
 		Severidad: severidad,
 	}
 
-	err := controller.model.CreateAlert(alerta)
-
+	_, err := controller.createAndPublishAlert(ctx, alerta)
 	if err != nil {
-		return nil, status.Error(codes.Internal, "Error al crear la alerta")
+		return nil, status.Error(codes.Unavailable, "Error al publicar la alerta")
 	}
 
 	return &proto_gen.CreateAlertResponse{}, nil

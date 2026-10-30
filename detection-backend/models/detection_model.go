@@ -88,10 +88,17 @@ func (model *DetectionModel) GetCriticalAlerts() ([]Alert, error) {
 	return model.scanAlerts(rows)
 }
 
-func (model *DetectionModel) CreateAlert(alerta Alert) error {
-	_, err := model.db.Exec(`
+func (model *DetectionModel) CreateAlert(alerta Alert) (Alert, error) {
+	err := model.db.QueryRow(`
 		INSERT INTO alertas (evento_id, regla, severidad)
 		VALUES ($1, $2, $3)
-	`, alerta.EventoID, alerta.Regla, alerta.Severidad)
-	return err
+		RETURNING id, fecha`,
+		alerta.EventoID, alerta.Regla, alerta.Severidad).Scan(
+		&alerta.ID, &alerta.Fecha)
+
+	if err != nil {
+		return Alert{}, err
+	}
+
+	return alerta, err
 }

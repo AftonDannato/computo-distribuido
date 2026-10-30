@@ -19,6 +19,8 @@ import (
 
 	"github.com/AftonDannato/computo-distribuido/incidents-backend/controllers"
 	"github.com/AftonDannato/computo-distribuido/incidents-backend/models"
+	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
+	"github.com/AftonDannato/computo-distribuido/kafka/kafkax"
 	"github.com/AftonDannato/computo-distribuido/proto_gen"
 )
 
@@ -121,8 +123,45 @@ func main() {
 	}
 	defer db.Close()
 
+	broker := os.Getenv("KAFKA_BROKER")
+	if broker == "" {
+		broker = "kafka:9092"
+	}
+	consumerCtx, consumerCancel := context.WithCancel(context.Background())
+	defer consumerCancel()
+
+	if err := kafkax.EnsureTopic(
+		broker,
+
+		kafkaevents.TopicIncidentCreated,
+		3,
+	); err != nil {
+		log.Fatalf("Error al crear topic Kafka: %v", err)
+	}
+
+	incidentProducer := kafkax.NewWriter(
+		[]string{broker},
+		kafkaevents.TopicIncidentCreated,
+	)
+	defer incidentProducer.Close()
+
 	incidentModel := models.NewIncidentModel(db)
-	incidentController := controllers.NewIncidentController(incidentModel)
+
+	incidentController := controllers.NewIncidentController(incidentModel, incidentProducer)
+
+	go func() {
+		log.Println("Consumer Kafka de Incidents iniciado")
+
+		if err := kafkax.Consume(
+			consumerCtx,
+			[]string{broker},
+			kafkaevents.TopicAlertCreated,
+			kafkaevents.GroupIncidents,
+			incidentController.HandleAlertCreated,
+		); err != nil {
+			log.Printf("Error en consumer Kafka de Incidents: %v", err)
+		}
+	}()
 
 	router := http.NewServeMux()
 	router.HandleFunc("GET /heartbeat", heartbeatHandler)
@@ -145,6 +184,7 @@ func main() {
 		log.Printf("shutting down %s", instanceID)
 		deregisterFromConsul(consulAddr)
 
+		consumerCancel()
 		grpcSrv.GracefulStop()
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

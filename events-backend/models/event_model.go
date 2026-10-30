@@ -90,10 +90,16 @@ func (model *EventModel) GetCriticalEvents() ([]Event, error) {
 	return model.scanEvents(rows)
 }
 
-func (model *EventModel) CreateEvent(evento Event) error {
-	_, err := model.db.Exec(`
-		INSERT INTO eventos (origen, tipo, severidad)
+func (model *EventModel) CreateEvent(evento Event) (Event, error) {
+	err := model.db.QueryRow(
+		`INSERT INTO eventos (origen, tipo, severidad)
 		VALUES ($1, $2, $3)
-	`, evento.Origen, evento.Tipo, evento.Severidad)
-	return err
+		RETURNING id, fecha, atendido`,
+		evento.Origen, evento.Tipo, evento.Severidad).Scan(
+		&evento.ID, &evento.Fecha, &evento.Atendido)
+	if err != nil {
+		return Event{}, err
+	}
+
+	return evento, nil
 }
