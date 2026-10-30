@@ -215,6 +215,7 @@
             <th>Estado</th>
             <th>Creación</th>
             <th>Cierre</th>
+            <th>Acción</th>
         </tr>
     </thead>
 
@@ -229,6 +230,18 @@
             <td>
                 {{if .FechaCierre}}
                     {{.FechaCierre}}
+                {{else}}
+                    -
+                {{end}}
+            </td>
+            <td>
+                {{if eq .Estado "Abierto"}}
+                <form method="POST" action="/" style="margin: 0; padding: 0; background: transparent;">
+                    <input type="hidden" name="incidente_id" value="{{.ID}}">
+                    <button type="submit" name="accion" value="cerrar_incidente">
+                        Cerrar
+                    </button>
+                </form>
                 {{else}}
                     -
                 {{end}}

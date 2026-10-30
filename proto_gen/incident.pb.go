@@ -354,6 +354,86 @@ func (*CreateIncidentResponse) Descriptor() ([]byte, []int) {
 	return file_api_incident_proto_rawDescGZIP(), []int{6}
 }
 
+type CloseIncidentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseIncidentRequest) Reset() {
+	*x = CloseIncidentRequest{}
+	mi := &file_api_incident_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseIncidentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseIncidentRequest) ProtoMessage() {}
+
+func (x *CloseIncidentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_incident_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseIncidentRequest.ProtoReflect.Descriptor instead.
+func (*CloseIncidentRequest) Descriptor() ([]byte, []int) {
+	return file_api_incident_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CloseIncidentRequest) GetId() int32 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type CloseIncidentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseIncidentResponse) Reset() {
+	*x = CloseIncidentResponse{}
+	mi := &file_api_incident_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseIncidentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseIncidentResponse) ProtoMessage() {}
+
+func (x *CloseIncidentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_incident_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseIncidentResponse.ProtoReflect.Descriptor instead.
+func (*CloseIncidentResponse) Descriptor() ([]byte, []int) {
+	return file_api_incident_proto_rawDescGZIP(), []int{8}
+}
+
 var File_api_incident_proto protoreflect.FileDescriptor
 
 const file_api_incident_proto_rawDesc = "" +
@@ -375,11 +455,15 @@ const file_api_incident_proto_rawDesc = "" +
 	"\x15CreateIncidentRequest\x12\x1b\n" +
 	"\talerta_id\x18\x01 \x01(\x05R\balertaId\x12 \n" +
 	"\vdescripcion\x18\x02 \x01(\tR\vdescripcion\"\x18\n" +
-	"\x16CreateIncidentResponse2\xe4\x01\n" +
+	"\x16CreateIncidentResponse\"&\n" +
+	"\x14CloseIncidentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"\x17\n" +
+	"\x15CloseIncidentResponse2\xa4\x02\n" +
 	"\x10IncidentsService\x12D\n" +
 	"\x0fGetAllIncidents\x12\x17.GetAllIncidentsRequest\x1a\x18.GetAllIncidentsResponse\x12G\n" +
 	"\x10GetOpenIncidents\x12\x18.GetOpenIncidentsRequest\x1a\x19.GetOpenIncidentsResponse\x12A\n" +
-	"\x0eCreateIncident\x12\x16.CreateIncidentRequest\x1a\x17.CreateIncidentResponseB\fZ\n" +
+	"\x0eCreateIncident\x12\x16.CreateIncidentRequest\x1a\x17.CreateIncidentResponse\x12>\n" +
+	"\rCloseIncident\x12\x15.CloseIncidentRequest\x1a\x16.CloseIncidentResponseB\fZ\n" +
 	"/proto_genb\x06proto3"
 
 var (
@@ -394,7 +478,7 @@ func file_api_incident_proto_rawDescGZIP() []byte {
 	return file_api_incident_proto_rawDescData
 }
 
-var file_api_incident_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_api_incident_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_api_incident_proto_goTypes = []any{
 	(*Incident)(nil),                 // 0: Incident
 	(*GetAllIncidentsRequest)(nil),   // 1: GetAllIncidentsRequest
@@ -403,21 +487,25 @@ var file_api_incident_proto_goTypes = []any{
 	(*GetOpenIncidentsResponse)(nil), // 4: GetOpenIncidentsResponse
 	(*CreateIncidentRequest)(nil),    // 5: CreateIncidentRequest
 	(*CreateIncidentResponse)(nil),   // 6: CreateIncidentResponse
-	(*timestamppb.Timestamp)(nil),    // 7: google.protobuf.Timestamp
+	(*CloseIncidentRequest)(nil),     // 7: CloseIncidentRequest
+	(*CloseIncidentResponse)(nil),    // 8: CloseIncidentResponse
+	(*timestamppb.Timestamp)(nil),    // 9: google.protobuf.Timestamp
 }
 var file_api_incident_proto_depIdxs = []int32{
-	7, // 0: Incident.fecha_creacion:type_name -> google.protobuf.Timestamp
-	7, // 1: Incident.fecha_cierre:type_name -> google.protobuf.Timestamp
+	9, // 0: Incident.fecha_creacion:type_name -> google.protobuf.Timestamp
+	9, // 1: Incident.fecha_cierre:type_name -> google.protobuf.Timestamp
 	0, // 2: GetAllIncidentsResponse.incidents:type_name -> Incident
 	0, // 3: GetOpenIncidentsResponse.incidents:type_name -> Incident
 	1, // 4: IncidentsService.GetAllIncidents:input_type -> GetAllIncidentsRequest
 	3, // 5: IncidentsService.GetOpenIncidents:input_type -> GetOpenIncidentsRequest
 	5, // 6: IncidentsService.CreateIncident:input_type -> CreateIncidentRequest
-	2, // 7: IncidentsService.GetAllIncidents:output_type -> GetAllIncidentsResponse
-	4, // 8: IncidentsService.GetOpenIncidents:output_type -> GetOpenIncidentsResponse
-	6, // 9: IncidentsService.CreateIncident:output_type -> CreateIncidentResponse
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
+	7, // 7: IncidentsService.CloseIncident:input_type -> CloseIncidentRequest
+	2, // 8: IncidentsService.GetAllIncidents:output_type -> GetAllIncidentsResponse
+	4, // 9: IncidentsService.GetOpenIncidents:output_type -> GetOpenIncidentsResponse
+	6, // 10: IncidentsService.CreateIncident:output_type -> CreateIncidentResponse
+	8, // 11: IncidentsService.CloseIncident:output_type -> CloseIncidentResponse
+	8, // [8:12] is the sub-list for method output_type
+	4, // [4:8] is the sub-list for method input_type
 	4, // [4:4] is the sub-list for extension type_name
 	4, // [4:4] is the sub-list for extension extendee
 	0, // [0:4] is the sub-list for field type_name
@@ -434,7 +522,7 @@ func file_api_incident_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_incident_proto_rawDesc), len(file_api_incident_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

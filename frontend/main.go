@@ -299,6 +299,25 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+	case "cerrar_incidente":
+		incidenteID, err := strconv.Atoi(r.FormValue("incidente_id"))
+		if err != nil {
+			http.Error(w, "Incidente ID inválido", http.StatusBadRequest)
+			return
+		}
+
+		_, err = incidentsClient.CloseIncident(
+			r.Context(),
+			&proto_gen.CloseIncidentRequest{
+				Id: int32(incidenteID),
+			},
+		)
+
+		if err != nil {
+			http.Error(w, "Error al cerrar el incidente", http.StatusInternalServerError)
+			return
+		}
+
 	default:
 		http.Error(w, "Acción inválida", http.StatusBadRequest)
 		return

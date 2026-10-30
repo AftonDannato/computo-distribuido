@@ -22,6 +22,7 @@ const (
 	IncidentsService_GetAllIncidents_FullMethodName  = "/IncidentsService/GetAllIncidents"
 	IncidentsService_GetOpenIncidents_FullMethodName = "/IncidentsService/GetOpenIncidents"
 	IncidentsService_CreateIncident_FullMethodName   = "/IncidentsService/CreateIncident"
+	IncidentsService_CloseIncident_FullMethodName    = "/IncidentsService/CloseIncident"
 )
 
 // IncidentsServiceClient is the client API for IncidentsService service.
@@ -31,6 +32,7 @@ type IncidentsServiceClient interface {
 	GetAllIncidents(ctx context.Context, in *GetAllIncidentsRequest, opts ...grpc.CallOption) (*GetAllIncidentsResponse, error)
 	GetOpenIncidents(ctx context.Context, in *GetOpenIncidentsRequest, opts ...grpc.CallOption) (*GetOpenIncidentsResponse, error)
 	CreateIncident(ctx context.Context, in *CreateIncidentRequest, opts ...grpc.CallOption) (*CreateIncidentResponse, error)
+	CloseIncident(ctx context.Context, in *CloseIncidentRequest, opts ...grpc.CallOption) (*CloseIncidentResponse, error)
 }
 
 type incidentsServiceClient struct {
@@ -71,6 +73,16 @@ func (c *incidentsServiceClient) CreateIncident(ctx context.Context, in *CreateI
 	return out, nil
 }
 
+func (c *incidentsServiceClient) CloseIncident(ctx context.Context, in *CloseIncidentRequest, opts ...grpc.CallOption) (*CloseIncidentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CloseIncidentResponse)
+	err := c.cc.Invoke(ctx, IncidentsService_CloseIncident_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IncidentsServiceServer is the server API for IncidentsService service.
 // All implementations must embed UnimplementedIncidentsServiceServer
 // for forward compatibility.
@@ -78,6 +90,7 @@ type IncidentsServiceServer interface {
 	GetAllIncidents(context.Context, *GetAllIncidentsRequest) (*GetAllIncidentsResponse, error)
 	GetOpenIncidents(context.Context, *GetOpenIncidentsRequest) (*GetOpenIncidentsResponse, error)
 	CreateIncident(context.Context, *CreateIncidentRequest) (*CreateIncidentResponse, error)
+	CloseIncident(context.Context, *CloseIncidentRequest) (*CloseIncidentResponse, error)
 	mustEmbedUnimplementedIncidentsServiceServer()
 }
 
@@ -96,6 +109,9 @@ func (UnimplementedIncidentsServiceServer) GetOpenIncidents(context.Context, *Ge
 }
 func (UnimplementedIncidentsServiceServer) CreateIncident(context.Context, *CreateIncidentRequest) (*CreateIncidentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateIncident not implemented")
+}
+func (UnimplementedIncidentsServiceServer) CloseIncident(context.Context, *CloseIncidentRequest) (*CloseIncidentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloseIncident not implemented")
 }
 func (UnimplementedIncidentsServiceServer) mustEmbedUnimplementedIncidentsServiceServer() {}
 func (UnimplementedIncidentsServiceServer) testEmbeddedByValue()                          {}
@@ -172,6 +188,24 @@ func _IncidentsService_CreateIncident_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IncidentsService_CloseIncident_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloseIncidentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IncidentsServiceServer).CloseIncident(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IncidentsService_CloseIncident_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IncidentsServiceServer).CloseIncident(ctx, req.(*CloseIncidentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IncidentsService_ServiceDesc is the grpc.ServiceDesc for IncidentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -190,6 +224,10 @@ var IncidentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateIncident",
 			Handler:    _IncidentsService_CreateIncident_Handler,
+		},
+		{
+			MethodName: "CloseIncident",
+			Handler:    _IncidentsService_CloseIncident_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

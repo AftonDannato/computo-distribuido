@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log"
 	"strconv"
@@ -188,4 +189,25 @@ func (controller *IncidentController) CreateIncident(ctx context.Context, reques
 	}
 
 	return &proto_gen.CreateIncidentResponse{}, nil
+}
+
+func (controller *IncidentController) CloseIncident(ctx context.Context, request *proto_gen.CloseIncidentRequest) (
+	*proto_gen.CloseIncidentResponse, error) {
+	err := controller.model.CloseIncident(int(request.Id))
+
+	if err == sql.ErrNoRows {
+		return nil, status.Error(
+			codes.NotFound,
+			"Incidente no encontrado o ya cerrado",
+		)
+	}
+
+	if err != nil {
+		return nil, status.Error(
+			codes.Internal,
+			"Error al cerrar el incidente",
+		)
+	}
+
+	return &proto_gen.CloseIncidentResponse{}, nil
 }

@@ -8,6 +8,7 @@ service IncidentsService {
   rpc GetAllIncidents(GetAllIncidentsRequest) returns (GetAllIncidentsResponse);
   rpc GetOpenIncidents(GetOpenIncidentsRequest) returns (GetOpenIncidentsResponse);
   rpc CreateIncident(CreateIncidentRequest) returns (CreateIncidentResponse);
+  rpc CloseIncident(CloseIncidentRequest) returns (CloseIncidentResponse);
 }
 
 message Incident {
@@ -39,4 +40,11 @@ message CreateIncidentRequest {
 }
 
 message CreateIncidentResponse {
+}
+
+message CloseIncidentRequest {
+  int32 id = 1;
+}
+
+message CloseIncidentResponse {
 }

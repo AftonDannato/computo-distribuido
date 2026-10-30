@@ -104,3 +104,71 @@ func (model *IncidentModel) CreateIncident(incidente Incident) (Incident, error)
 
 	return incidente, nil
 }
+
+func (model *IncidentModel) CloseIncident(id int) error {
+	tx, err := model.db.Begin()
+	if err != nil {
+		return err
+	}
+
+	defer tx.Rollback()
+
+	var eventoID int
+
+	err = tx.QueryRow(
+		`SELECT a.evento_id
+		FROM incidentes i
+		JOIN alertas a ON a.id = i.alerta_id
+		WHERE i.id = $1
+		  AND i.estado = 'Abierto'`, id).Scan(&eventoID)
+
+	if err != nil {
+		return err
+	}
+
+	result, err := tx.Exec(
+		`UPDATE incidentes
+		SET estado = 'Cerrado',
+			fecha_cierre = CURRENT_TIMESTAMP
+		WHERE id = $1
+		  AND estado = 'Abierto'`, id)
+
+	if err != nil {
+		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rows == 0 {
+		return sql.ErrNoRows
+	}
+
+	var abiertos int
+
+	err = tx.QueryRow(
+		`SELECT COUNT(*)
+		FROM incidentes i
+		JOIN alertas a ON a.id = i.alerta_id
+		WHERE a.evento_id = $1
+		  AND i.estado = 'Abierto'`, eventoID).Scan(&abiertos)
+
+	if err != nil {
+		return err
+	}
+
+	if abiertos == 0 {
+		_, err = tx.Exec(
+			`UPDATE eventos
+			SET atendido = TRUE
+			WHERE id = $1`, eventoID)
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
