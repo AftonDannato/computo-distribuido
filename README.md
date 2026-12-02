@@ -7,13 +7,13 @@ El proyecto utiliza múltiples réplicas de backend, comunicación síncrona med
 ```text
                               ┌─────────────────────┐
                               │      Frontend       │
-                              │   localhost:8080    │
+                              │    Interfaz web     │
                               └──────────┬──────────┘
                                          │ gRPC
                                          ▼
                               ┌─────────────────────┐
                               │    Nginx Gateway    │
-                              │   localhost:50051   │
+                              │   gateway:50051     │
                               └──────────┬──────────┘
                                          │
                                Service discovery
@@ -39,72 +39,100 @@ El proyecto utiliza múltiples réplicas de backend, comunicación síncrona med
                    Incidents ────────┘
 ```
 
-## Estructura
+## Despliegue
 
-```text
-computo-distribuido/
-├── api/
-│   ├── events.proto
-│   ├── detection.proto
-│   └── incident.proto
-├── proto_gen/
-├── kafka/
-│   ├── kafka_events/
-│   └── kafkax/
-├── frontend/
-├── gateway/
-├── events-backend/
-├── detection-backend/
-├── incidents-backend/
-├── docker-compose.yml
-├── schema.sql
-├── setup.bat
-├── setup.sh
-└── README.md
+En Windows, abre `setup.bat` y elige uno de los siguientes modos.
+
+| Modo | Requisitos | Qué hace |
+| --- | --- | --- |
+| Minikube con TAR | Minikube, VirtualBox y los dos TAR de la entrega | Importa las imágenes verificadas y despliega Kubernetes. |
+| Minikube desde código | Minikube y VirtualBox | Construye las cinco imágenes dentro de Minikube y aplica los mismos manifiestos. |
+| Docker Compose desde código | Docker y Compose activos | Construye la aplicación y abre el frontend en `http://localhost:8080/`. |
+
+Para Minikube, mantén Docker Desktop apagado. Para Compose, detén Minikube
+con `minikube stop -p security-monitor`. La primera ejecución necesita
+Internet para obtener imágenes públicas y, si compilas, dependencias Go.
+
+El modo con TAR busca un archivo `security-monitor-mtls*.tar` y un archivo
+`security-monitor-otel*.tar` en `infra/cluster/images`. También puedes
+seleccionar el modo o proporcionar rutas explícitas:
+
+```powershell
+.\setup.bat -Mode Archives
+.\setup.bat -Mode Source
+.\setup.bat -Mode Compose
+.\setup.bat -MtlsArchive 'C:\Entrega\mtls.tar' -OtelArchive 'C:\Entrega\otel.tar'
 ```
 
-## Ejecución
+En Linux con Docker y Compose instalados, ejecuta
+`docker compose up --build --detach --wait` desde la raíz. Minikube usa
+`infra/cluster/kubernetes` como único perfil. Los dos entornos inicializan
+PostgreSQL con `infra/cluster/kubernetes/schema.sql` y guardan sus datos en
+volúmenes independientes.
 
-### Windows
+En la prueba de Compose, el evento normal 28 no generó alertas. El crítico
+29 generó la alerta 20 y el incidente 21. Al cerrar el incidente, PostgreSQL
+devolvió `Cerrado` y `atendido=true`. El arranque de los backends espera
+que Kafka responda a una consulta del coordinador de grupos de consumidores.
 
-```cmd
-setup.bat
+## Kubernetes, mTLS y observabilidad
+
+El instalador aplica `infra/cluster/kubernetes`, aprovisiona los Secrets
+que falten y espera a las dependencias antes de comprobar los backends.
+Hay tres ReplicaSets activos por microservicio, con un Pod por ReplicaSet.
+Los tres Pods de cada servicio se registran en Consul.
+
+mTLS cubre frontend a gateway y gateway a backends. El gateway verifica los
+nombres lógicos de los servicios aunque Consul devuelva IPs. Los scripts
+generan las autoridades y credenciales en la VM, fuera de Git. HTTP, Kafka,
+PostgreSQL y Consul conservan los protocolos de la aplicación. Compose es
+la ruta local de desarrollo y utiliza la configuración gRPC sin mTLS.
+
+OpenTelemetry propaga `trace_id` por gRPC y Kafka. Busca ese identificador en
+los logs JSON con `kubectl logs -l backend=events` y los selectores equivalentes
+para Detection e Incidents. Prometheus almacena las operaciones y sus
+latencias. Jaeger conserva las trazas en memoria. Grafana ofrece un
+dashboard de operaciones por segundo y latencia p95. Se usa Jaeger 2.20.0
+por compatibilidad con las consultas de Grafana 12.2.
+
+```powershell
+kubectl --context security-monitor -n security-monitor get deployment,rs,pod,pvc
+kubectl --context security-monitor -n security-monitor port-forward svc/grafana 3000:3000
 ```
 
-### Linux
+Abre `http://localhost:3000` y usa el usuario `admin` con la contraseña del
+Secret `grafana-admin`. El operador puede consultarla en una terminal privada.
+El frontend se abre automáticamente desde `setup.bat`. En Minikube también
+puedes obtener su dirección con `minikube -p security-monitor ip` y el puerto
+`30080`. El puerto `8080` de localhost corresponde a Compose.
 
-Para distribuciones basadas en Debian/Ubuntu:
+### Demostrar la trazabilidad en Minikube
 
-```bash
-chmod +x setup.sh
-./setup.sh
-```
+1. Crea un evento crítico desde el frontend y espera su alerta e incidente.
+2. En Grafana abre **Explore**, elige **Jaeger** y busca el servicio
+   `frontend` y la operación `/EventsService/CreateEvent`. Abre la traza
+   reciente y copia su `trace_id`.
+3. Busca el mismo ID en los logs. Cambia el selector para ver cada backend:
 
-### Manual
+   ```powershell
+   kubectl --context security-monitor -n security-monitor logs -l backend=detection --since=10m --tail=-1 --prefix | Select-String -SimpleMatch 'PEGA_EL_TRACE_ID'
+   ```
 
-Para construir y levantar todos los servicios:
+4. En el dashboard **Monitor de Seguridad Distribuido**, abre un ejemplar
+   del panel de latencia para navegar desde la métrica hasta su traza.
 
-```bash
-docker compose up --build
-```
+Para consultar Jaeger directamente, mantén abierta otra terminal con
+`kubectl --context security-monitor -n security-monitor port-forward svc/jaeger 16686:16686`
+y abre `http://localhost:16686`. Si Jaeger se reinicia, crea una traza
+nueva. El cierre usa otra operación, `/IncidentsService/CloseIncident`,
+actualiza PostgreSQL y no publica un mensaje en Kafka.
 
-Después del primer build:
-
-```bash
-docker compose up
-```
-
-También puede ejecutarse en segundo plano:
-
-```bash
-docker compose up -d
-```
-
-Abrir el dashboard en:
-
-```text
-http://localhost:8080
-```
+La prueba anterior en Minikube confirmó que el evento normal 13 no generó
+alertas y que el crítico 14 creó la alerta 7 y el incidente 9. Al cerrarlo,
+PostgreSQL devolvió `Cerrado` y `atendido=true`. La traza
+`6e905a4605d0378c5de7fcaaff858b25` apareció en los logs, siete spans de
+Jaeger y siete ejemplares del histograma de Prometheus. Ambas fuentes de
+Grafana devolvieron OK.
 
 ## Arquitectura
 

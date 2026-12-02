@@ -1,0 +1,108 @@
+---
+apiVersion: v1
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: security-monitor
+        type: file
+        options:
+          path: /etc/grafana/dashboards
+  security-monitor.json: '{"uid":"security-monitor","title":"Monitor de Seguridad
+    Distribuido","schemaVersion":39,"time":{"from":"now-15m","to":"now"},"panels":[{"id":1,"type":"timeseries","title":"Operaciones
+    por segundo","gridPos":{"x":0,"y":0,"w":12,"h":8},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"refId":"A","expr":"sum
+    by (transport, outcome) (rate(security_monitor_operations_total[2m]))"}]},{"id":2,"type":"timeseries","title":"Latencia
+    p95 por transporte (s)","gridPos":{"x":12,"y":0,"w":12,"h":8},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"refId":"A","expr":"histogram_quantile(0.95,
+    sum by (le, transport) (rate(security_monitor_operation_duration_seconds_bucket[2m])))","exemplar":true}]}]}
+
+    '
+  sources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus:9090
+        isDefault: true
+        jsonData:
+          timeInterval: 10s
+          exemplarTraceIdDestinations:
+            - name: trace_id
+              datasourceUid: jaeger
+      - name: Jaeger
+        uid: jaeger
+        type: jaeger
+        access: proxy
+        url: http://jaeger:16686
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: security-monitor
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: security-monitor
+spec:
+  ports:
+  - port: 3000
+  selector:
+    app: grafana
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+      - env:
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: grafana-admin
+        - name: GF_USERS_ALLOW_SIGN_UP
+          value: 'false'
+        image: grafana/grafana:12.2
+        name: grafana
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          httpGet:
+            path: "/api/health"
+            port: 3000
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 25m
+            memory: 96Mi
+        volumeMounts:
+        - mountPath: "/etc/grafana/provisioning/datasources/sources.yaml"
+          name: provisioning
+          readOnly: true
+          subPath: sources.yaml
+        - mountPath: "/etc/grafana/provisioning/dashboards/dashboards.yaml"
+          name: provisioning
+          readOnly: true
+          subPath: dashboards.yaml
+        - mountPath: "/etc/grafana/dashboards/security-monitor.json"
+          name: provisioning
+          readOnly: true
+          subPath: security-monitor.json
+      volumes:
+      - configMap:
+          name: grafana-provisioning
+        name: provisioning

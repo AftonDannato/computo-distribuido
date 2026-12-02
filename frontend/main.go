@@ -10,8 +10,9 @@ import (
 	"time"
 
 	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
+	"github.com/AftonDannato/computo-distribuido/proto_gen/telemetry"
+	"github.com/AftonDannato/computo-distribuido/proto_gen/transport"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 type Event struct {
@@ -327,13 +328,22 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	shutdownTelemetry, telemetryErr := telemetry.Init(context.Background(), "frontend")
+	if telemetryErr != nil {
+		log.Fatal(telemetryErr)
+	}
+	defer shutdownTelemetry()
 	gatewayURL := os.Getenv("GATEWAY_URL")
 
 	if gatewayURL == "" {
 		gatewayURL = "gateway:50051"
 	}
 
-	conn, err := grpc.NewClient(gatewayURL, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	tlsCredentials, err := transport.Client(os.Getenv("GRPC_TLS_DIR"), "gateway")
+	if err != nil {
+		log.Fatal(err)
+	}
+	conn, err := grpc.NewClient(gatewayURL, grpc.WithTransportCredentials(tlsCredentials), grpc.WithUnaryInterceptor(telemetry.UnaryClient))
 
 	if err != nil {
 		log.Fatal(err)

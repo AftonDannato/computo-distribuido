@@ -8,6 +8,7 @@ import (
 
 	"github.com/AftonDannato/computo-distribuido/detection-backend/models"
 	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
+	"github.com/AftonDannato/computo-distribuido/kafka/kafkax"
 	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
 	"github.com/google/uuid"
 	"github.com/segmentio/kafka-go"
@@ -101,7 +102,7 @@ func (controller *DetectionController) createAndPublishAlert(
 		return models.Alert{}, err
 	}
 
-	err = controller.producer.WriteMessages(ctx, kafka.Message{
+	err = kafkax.Publish(ctx, controller.producer, kafka.Message{
 		Key:   []byte(strconv.Itoa(alertaCreada.ID)),
 		Value: payload,
 		Headers: []kafka.Header{

@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/AftonDannato/computo-distribuido/proto_gen/telemetry"
 	"github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func EnsureTopic(broker, topic string, partitions int) error {
@@ -68,7 +70,18 @@ func Consume(ctx context.Context, brokers []string, topic string, groupID string
 			return err
 		}
 
-		if err := processWithRetry(ctx, handle, msg, 3); err != nil {
+		parent := telemetry.Extract(ctx, func(key string) string {
+			for _, header := range msg.Headers {
+				if header.Key == key {
+					return string(header.Value)
+				}
+			}
+			return ""
+		})
+		err = telemetry.Track(parent, trace.SpanKindConsumer, "kafka_consumer", topic, func(ctx context.Context) error {
+			return processWithRetry(ctx, handle, msg, 3)
+		})
+		if err != nil {
 			log.Printf("Error procesando mensaje partition=%d offset=%d: %v", msg.Partition, msg.Offset, err)
 			return err
 		}
@@ -95,4 +108,13 @@ func processWithRetry(ctx context.Context, handler Handler, msg kafka.Message, a
 	}
 
 	return err
+}
+
+func Publish(ctx context.Context, writer *kafka.Writer, msg kafka.Message) error {
+	return telemetry.Track(ctx, trace.SpanKindProducer, "kafka_producer", writer.Topic, func(ctx context.Context) error {
+		telemetry.Inject(ctx, func(key, value string) {
+			msg.Headers = append(msg.Headers, kafka.Header{Key: key, Value: []byte(value)})
+		})
+		return writer.WriteMessages(ctx, msg)
+	})
 }

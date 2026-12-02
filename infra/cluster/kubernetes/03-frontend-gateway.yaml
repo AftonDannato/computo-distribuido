@@ -1,0 +1,165 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: security-monitor
+spec:
+  ports:
+  - name: http
+    nodePort: 30080
+    port: 8080
+    targetPort: http
+  selector:
+    app: frontend
+  type: NodePort
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: security-monitor
+spec:
+  ports:
+  - name: grpc
+    port: 50051
+    targetPort: grpc
+  selector:
+    app: gateway
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: GATEWAY_URL
+          value: gateway:50051
+        image: docker.io/security-monitor/frontend:otel
+        imagePullPolicy: Never
+        name: frontend
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 64Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-frontend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+      - env:
+        - name: GRPC_MTLS
+          value: '1'
+        - name: CONSUL_HTTP_ADDR
+          value: consul:8500
+        image: docker.io/security-monitor/gateway:mtls
+        imagePullPolicy: Never
+        name: gateway
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 96Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      volumes:
+      - name: grpc-tls
+        projected:
+          sources:
+          - secret:
+              items:
+              - key: tls.crt
+                path: server/tls.crt
+              - key: tls.key
+                path: server/tls.key
+              - key: ca.crt
+                path: server/ca.crt
+              name: grpc-gateway-server
+          - secret:
+              items:
+              - key: tls.crt
+                path: client/tls.crt
+              - key: tls.key
+                path: client/tls.key
+              - key: ca.crt
+                path: client/ca.crt
+              name: grpc-gateway-client

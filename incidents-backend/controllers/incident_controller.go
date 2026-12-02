@@ -9,6 +9,7 @@ import (
 
 	"github.com/AftonDannato/computo-distribuido/incidents-backend/models"
 	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
+	"github.com/AftonDannato/computo-distribuido/kafka/kafkax"
 	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
 	"github.com/google/uuid"
 	"github.com/segmentio/kafka-go"
@@ -112,7 +113,7 @@ func (controller *IncidentController) createAndPublishIncident(
 		return models.Incident{}, err
 	}
 
-	err = controller.producer.WriteMessages(ctx, kafka.Message{
+	err = kafkax.Publish(ctx, controller.producer, kafka.Message{
 		Key:   []byte(strconv.Itoa(incidentCreado.ID)),
 		Value: payload,
 		Headers: []kafka.Header{

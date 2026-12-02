@@ -9,3 +9,9 @@
 Thumbs.db
 
 /tests
+
+.vagrant/
+/infra/cluster/images/
+/HANDOFF.md
+/candidatos-codex/
+/Proyecto Final computo distribuido.pdf

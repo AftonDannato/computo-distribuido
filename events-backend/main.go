@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AftonDannato/computo-distribuido/proto_gen/telemetry"
+	"github.com/AftonDannato/computo-distribuido/proto_gen/transport"
 	_ "github.com/lib/pq"
 	"google.golang.org/grpc"
 
@@ -100,6 +102,11 @@ func deregisterFromConsul(consulAddr string) {
 }
 
 func main() {
+	shutdownTelemetry, telemetryErr := telemetry.Init(context.Background(), "events")
+	if telemetryErr != nil {
+		log.Fatal(telemetryErr)
+	}
+	defer shutdownTelemetry()
 	dsn := os.Getenv("DATABASE_URL")
 
 	// Esto se hace para que podamos correr el programa tanto con Go + Docker
@@ -155,7 +162,15 @@ func main() {
 		log.Fatal(err)
 	}
 
-	grpcSrv := grpc.NewServer()
+	serverOptions := []grpc.ServerOption{grpc.UnaryInterceptor(telemetry.UnaryServer)}
+	if dir := os.Getenv("GRPC_TLS_DIR"); dir != "" {
+		tlsCredentials, err := transport.Server(dir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		serverOptions = append(serverOptions, grpc.Creds(tlsCredentials))
+	}
+	grpcSrv := grpc.NewServer(serverOptions...)
 
 	proto_gen.RegisterEventsServiceServer(grpcSrv, eventController)
 

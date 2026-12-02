@@ -1,0 +1,729 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detection
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: detection
+  template:
+    metadata:
+      labels:
+        app: detection
+        backend: detection
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/detection:otel
+        imagePullPolicy: Never
+        name: detection
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: detection
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-detection
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detection-2
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: detection-2
+  template:
+    metadata:
+      labels:
+        app: detection-2
+        backend: detection
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/detection:otel
+        imagePullPolicy: Never
+        name: detection
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: detection
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-detection
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detection-3
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: detection-3
+  template:
+    metadata:
+      labels:
+        app: detection-3
+        backend: detection
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/detection:otel
+        imagePullPolicy: Never
+        name: detection
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: detection
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-detection
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: events
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: events
+  template:
+    metadata:
+      labels:
+        app: events
+        backend: events
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/events:otel
+        imagePullPolicy: Never
+        name: events
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: events
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-events
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: events-2
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: events-2
+  template:
+    metadata:
+      labels:
+        app: events-2
+        backend: events
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/events:otel
+        imagePullPolicy: Never
+        name: events
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: events
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-events
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: events-3
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: events-3
+  template:
+    metadata:
+      labels:
+        app: events-3
+        backend: events
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/events:otel
+        imagePullPolicy: Never
+        name: events
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: events
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-events
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incidents
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: incidents
+  template:
+    metadata:
+      labels:
+        app: incidents
+        backend: incidents
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/incidents:otel
+        imagePullPolicy: Never
+        name: incidents
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: incidents
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-incidents
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incidents-2
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: incidents-2
+  template:
+    metadata:
+      labels:
+        app: incidents-2
+        backend: incidents
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/incidents:otel
+        imagePullPolicy: Never
+        name: incidents
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: incidents
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-incidents
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incidents-3
+  namespace: security-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: incidents-3
+  template:
+    metadata:
+      labels:
+        app: incidents-3
+        backend: incidents
+    spec:
+      containers:
+      - env:
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: http://jaeger:4318/v1/traces
+        - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+          value: http://prometheus:9090/api/v1/otlp/v1/metrics
+        - name: GRPC_TLS_DIR
+          value: "/etc/security-monitor/tls"
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: DATABASE_URL
+              name: postgres-credentials
+        - name: KAFKA_BROKER
+          value: kafka:9092
+        - name: CONSUL_HTTP_ADDR
+          value: http://consul:8500
+        image: docker.io/security-monitor/incidents:otel
+        imagePullPolicy: Never
+        name: incidents
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: heartbeat
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: "/heartbeat"
+            port: heartbeat
+          periodSeconds: 5
+          timeoutSeconds: 2
+        volumeMounts:
+        - mountPath: "/etc/security-monitor/tls"
+          name: grpc-tls
+          readOnly: true
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            backend: incidents
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - name: grpc-tls
+        secret:
+          secretName: grpc-incidents

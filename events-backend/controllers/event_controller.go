@@ -7,6 +7,7 @@ import (
 
 	"github.com/AftonDannato/computo-distribuido/events-backend/models"
 	kafkaevents "github.com/AftonDannato/computo-distribuido/kafka/kafka_events"
+	"github.com/AftonDannato/computo-distribuido/kafka/kafkax"
 	proto_gen "github.com/AftonDannato/computo-distribuido/proto_gen"
 	"github.com/google/uuid"
 	"github.com/segmentio/kafka-go"
@@ -108,7 +109,7 @@ func (controller *EventController) CreateEvent(ctx context.Context, request *pro
 		return nil, status.Error(codes.Internal, "Error al codificar el evento")
 	}
 
-	err = controller.producer.WriteMessages(ctx, kafka.Message{
+	err = kafkax.Publish(ctx, controller.producer, kafka.Message{
 		Key:   []byte(strconv.Itoa(eventoCreado.ID)),
 		Value: payload,
 		Headers: []kafka.Header{
